@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.6
+
+- OpenDocument text documents can exceed 256 MiB on disk. Archive expansion and document structure limits still apply.
+
 ## 0.6.5
 
 - Respect hidden Word runs and inherited visibility in structured text while retaining the original UTF-16 source ranges.

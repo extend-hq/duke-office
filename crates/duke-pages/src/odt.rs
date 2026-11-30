@@ -84,7 +84,8 @@ fn document_identity(bytes: &[u8]) -> String {
 }
 
 fn build_model(bytes: &[u8]) -> Result<DocModel, String> {
-    let mut document = OdfDocument::parse(bytes, &Limits::default()).map_err(|error| error.to_string())?;
+    let limits = Limits { max_input_bytes: usize::MAX, ..Limits::default() };
+    let mut document = OdfDocument::parse(bytes, &limits).map_err(|error| error.to_string())?;
     // Text, images and header content move into the model instead of being copied.
     let binaries = std::mem::take(&mut document.binaries);
     let masters = std::mem::take(&mut document.styles.master_pages);
