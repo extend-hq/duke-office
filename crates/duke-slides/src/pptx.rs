@@ -3801,6 +3801,22 @@ fn shape_appearance_xml(
         properties.push_str("<a:noFill/>");
         inherited.insert("fill");
     }
+    let lines: Vec<_> = sources
+        .iter()
+        .filter_map(|(source, rels)| Some(((*source)?.child("spPr")?.child("ln")?, *rels)))
+        .collect();
+    // A line draws only when it names a fill or the style references a theme
+    // line that supplies one. Width, dash and other properties alone leave the
+    // outline absent, exactly as when the shape has no line element at all.
+    let line_draws = lines.iter().any(|(line, _)| {
+        line.children()
+            .any(|child| matches!(child.name(), "noFill" | "solidFill" | "gradFill" | "pattFill"))
+    }) || sources
+        .iter()
+        .filter_map(|(source, _)| (*source)?.child("style")?.child("lnRef"))
+        .next()
+        .and_then(|reference| reference.attr("idx")?.parse::<u32>().ok())
+        .is_some_and(|index| index > 0);
     for (source, relationships) in sources
         .iter()
         .filter_map(|(source, rels)| Some(((*source)?.child("spPr")?, *rels)))
@@ -3813,7 +3829,11 @@ fn shape_appearance_xml(
                 name => name,
             };
             if child.name() != "xfrm" && inherited.insert(key) {
-                office_art_node_xml_with_color(child, "a", &mut properties, None, relationships);
+                if key == "ln" && (lines.len() > 1 || !line_draws) {
+                    inherited_line_xml(&lines, line_draws, &mut properties);
+                } else {
+                    office_art_node_xml_with_color(child, "a", &mut properties, None, relationships);
+                }
             }
         }
     }
@@ -3832,6 +3852,55 @@ fn shape_appearance_xml(
     }
     style.push_str("</a:style>");
     (properties, style)
+}
+
+/// Merges the line of a placeholder with the lines it inherits, nearest first.
+///
+/// Each line property is inherited on its own: a slide line that only sets a
+/// width keeps the fill, dash, join and line ends of its layout or master.
+/// A line that does not draw is given an explicit empty fill.
+fn inherited_line_xml(
+    lines: &[(XmlNode<'_>, Option<&Relationships>)],
+    draws: bool,
+    output: &mut String,
+) {
+    let group = |name: &str| match name {
+        "noFill" | "solidFill" | "gradFill" | "pattFill" => 0,
+        "prstDash" | "custDash" => 1,
+        "round" | "bevel" | "miter" => 2,
+        "headEnd" => 3,
+        "tailEnd" => 4,
+        _ => 5,
+    };
+    output.push_str("<a:ln");
+    let mut attributes = std::collections::HashSet::new();
+    for (line, _) in lines {
+        for (name, value) in line.attributes() {
+            if !value.starts_with("http://schemas.") && attributes.insert(name) {
+                let _ = write!(output, " {name}=\"{}\"", quick_xml::escape::escape(value));
+            }
+        }
+    }
+    output.push('>');
+    if !draws {
+        output.push_str("<a:noFill/>");
+    }
+    for wanted in 0..=5 {
+        let mut extensions = std::collections::HashSet::new();
+        for (line, relationships) in lines {
+            let mut found = false;
+            for child in line.children().filter(|child| group(child.name()) == wanted) {
+                if wanted < 5 || extensions.insert(child.name().to_string()) {
+                    office_art_node_xml_with_color(child, "a", output, None, *relationships);
+                    found = true;
+                }
+            }
+            if found && wanted < 5 {
+                break;
+            }
+        }
+    }
+    output.push_str("</a:ln>");
 }
 
 fn picture_appearance_xml(

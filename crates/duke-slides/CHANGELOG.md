@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- Draw no outline for a PowerPoint shape whose line names no fill and whose style references no theme line. A line width, dash or other property alone no longer produces a black outline.
+- Inherit each line property of a placeholder separately from its layout and master, so a slide line that only sets a width keeps the inherited fill, dash, join and line ends.
+
 ## 0.6.1
 
 - Read only the layouts and masters that slides use during content extraction, and skip building layout and master nodes that the content result omits. Warnings from content extraction cover the slides and the parts they use.

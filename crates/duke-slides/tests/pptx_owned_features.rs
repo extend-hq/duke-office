@@ -1432,3 +1432,159 @@ fn builtin_medium_style_2_table_style_applies_when_table_styles_part_is_empty() 
         "firstRow has a 3pt bottom rule"
     );
 }
+
+fn line_inheritance_pptx() -> Vec<u8> {
+    let mut output = Cursor::new(Vec::new());
+    let mut zip = ZipWriter::new(&mut output);
+    add_file(
+        &mut zip,
+        "ppt/presentation.xml",
+        br#"<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/_rels/presentation.xml.rels",
+        br#"<Relationships><Relationship Id="rId1" Target="slides/slide1.xml"/><Relationship Id="rIdMaster" Target="slideMasters/slideMaster1.xml"/></Relationships>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/slides/_rels/slide1.xml.rels",
+        br#"<Relationships><Relationship Id="rIdLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+        br#"<Relationships><Relationship Id="rIdMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+        br#"<Relationships><Relationship Id="rIdTheme" Target="../theme/theme1.xml"/><Relationship Id="rIdLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>"#,
+    );
+    let frame = r#"<a:xfrm><a:off x="100000" y="100000"/><a:ext cx="1905000" cy="952500"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>"#;
+    let shape = |id: u32, name: &str, line: &str, style: &str| {
+        format!(
+            r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{frame}{line}</p:spPr>{style}</p:sp>"#
+        )
+    };
+    let style = |index: u32| {
+        format!(
+            r#"<p:style><a:lnRef idx="{index}"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef idx="0"><a:schemeClr val="accent1"/></a:fillRef><a:effectRef idx="0"><a:schemeClr val="accent1"/></a:effectRef><a:fontRef idx="minor"><a:schemeClr val="tx1"/></a:fontRef></p:style>"#
+        )
+    };
+    let placeholder = |id: u32, name: &str, kind: &str, properties: &str| {
+        format!(
+            r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{name}"/><p:cNvSpPr/><p:nvPr><p:ph {kind}/></p:nvPr></p:nvSpPr><p:spPr>{properties}</p:spPr></p:sp>"#
+        )
+    };
+    let slide = [
+        shape(2, "Empty line", "<a:ln/>", ""),
+        shape(3, "Paired empty line", "<a:ln></a:ln>", ""),
+        shape(4, "Width only", r#"<a:ln w="12700"/>"#, ""),
+        shape(5, "No line reference", "<a:ln/>", &style(0)),
+        shape(6, "Theme line", "<a:ln/>", &style(1)),
+        placeholder(7, "Title", r#"type="title""#, "<a:ln/>"),
+        placeholder(8, "Body", r#"type="body" idx="1""#, r#"<a:ln w="38100"/>"#),
+    ]
+    .concat();
+    add_file(
+        &mut zip,
+        "ppt/slides/slide1.xml",
+        format!(r#"<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/>{slide}</p:spTree></p:cSld></p:sld>"#).as_bytes(),
+    );
+    let layout = [
+        placeholder(2, "Layout title", r#"type="title""#, ""),
+        placeholder(3, "Layout body", r#"type="body" idx="1""#, ""),
+    ]
+    .concat();
+    add_file(
+        &mut zip,
+        "ppt/slideLayouts/slideLayout1.xml",
+        format!(r#"<p:sldLayout xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/>{layout}</p:spTree></p:cSld></p:sldLayout>"#).as_bytes(),
+    );
+    let master = [
+        placeholder(
+            2,
+            "Master title",
+            r#"type="title""#,
+            &format!(r#"{frame}<a:ln w="12700"><a:noFill/></a:ln>"#),
+        ),
+        placeholder(
+            3,
+            "Master body",
+            r#"type="body" idx="1""#,
+            &format!(
+                r#"{frame}<a:ln w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:prstDash val="dash"/></a:ln>"#
+            ),
+        ),
+    ]
+    .concat();
+    add_file(
+        &mut zip,
+        "ppt/slideMasters/slideMaster1.xml",
+        format!(r#"<p:sldMaster xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/>{master}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2"/></p:sldMaster>"#).as_bytes(),
+    );
+    add_file(
+        &mut zip,
+        "ppt/theme/theme1.xml",
+        br#"<a:theme xmlns:a="a" name="Fixture theme"><a:themeElements>
+          <a:clrScheme name="Fixture colors">
+            <a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
+            <a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>
+            <a:dk2><a:srgbClr val="222222"/></a:dk2><a:lt2><a:srgbClr val="EEEEEE"/></a:lt2>
+            <a:accent1><a:srgbClr val="336699"/></a:accent1><a:accent2><a:srgbClr val="AABBCC"/></a:accent2>
+          </a:clrScheme>
+          <a:fmtScheme name="Fixture formats"><a:lnStyleLst>
+            <a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln>
+          </a:lnStyleLst></a:fmtScheme>
+        </a:themeElements></a:theme>"#,
+    );
+    zip.finish().unwrap();
+    output.into_inner()
+}
+
+#[test]
+fn line_without_a_fill_draws_no_outline_unless_one_is_inherited() {
+    let document =
+        duke_slides::parse_presentation(&line_inheritance_pptx(), &ParseLimits::default()).unwrap();
+    let artwork = |wanted: &str| {
+        document.slides[0]
+            .nodes
+            .iter()
+            .find_map(|node| match node {
+                SlideNode::Shape {
+                    name,
+                    shape_svg: Some(svg),
+                    ..
+                } if name == wanted => Some(svg.as_str()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing artwork for {wanted}"))
+    };
+    for name in [
+        "Empty line",
+        "Paired empty line",
+        "Width only",
+        "No line reference",
+        "Title",
+    ] {
+        let svg = artwork(name);
+        assert!(
+            !svg.contains("stroke=\"#"),
+            "{name} must not draw an outline: {svg}"
+        );
+    }
+    assert!(
+        artwork("Theme line").contains("stroke=\"#336699\""),
+        "an empty line takes the fill of its theme line reference"
+    );
+    let body = artwork("Body");
+    assert!(
+        body.contains("stroke=\"#FF0000\"") && body.contains(r#"stroke-width="4""#),
+        "a slide width keeps the inherited master line fill: {body}"
+    );
+    assert!(
+        body.contains("stroke-dasharray"),
+        "a slide width keeps the inherited master dash: {body}"
+    );
+}
