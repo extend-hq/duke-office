@@ -233,6 +233,10 @@ fn rich_text_fields_serialize_to_the_typescript_model_contract() {
                 value: "#123456".into(),
                 alpha: None,
             }),
+            highlight: Some(ColorValue {
+                value: "#FFFF00".into(),
+                alpha: None,
+            }),
             baseline: Some(30.0),
             language: Some("en-US".into()),
             alternative_language: Some("ja-JP".into()),
@@ -290,6 +294,7 @@ fn rich_text_fields_serialize_to_the_typescript_model_contract() {
     assert_eq!(value["runs"][0]["fontFamily"], "Aptos");
     assert_eq!(value["runs"][0]["fontSizePt"], 18.0);
     assert_eq!(value["runs"][0]["color"]["value"], "#123456");
+    assert_eq!(value["runs"][0]["highlight"]["value"], "#FFFF00");
     assert_eq!(value["runs"][0]["hyperlink"], "https://example.com");
     assert_eq!(value["runs"][0]["characterSpacingPt"], -0.08);
     assert_eq!(value["runs"][0]["eastAsianFontFamily"], "Yu Gothic");

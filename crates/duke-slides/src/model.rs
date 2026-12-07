@@ -854,6 +854,9 @@ pub struct TextRunProperties {
     pub strike: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorValue>,
+    /// Text highlight colour drawn behind the run (`a:highlight`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<ColorValue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub baseline: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -964,6 +967,9 @@ pub struct TextRun {
     pub strike: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorValue>,
+    /// Text highlight colour drawn behind the run (`a:highlight`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<ColorValue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub baseline: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -1588,3 +1588,229 @@ fn line_without_a_fill_draws_no_outline_unless_one_is_inherited() {
         "a slide width keeps the inherited master dash: {body}"
     );
 }
+
+/// A text box, a body placeholder and a table without a style id, in a
+/// presentation whose defaults differ from the master's `otherStyle`.
+fn presentation_defaults_pptx() -> Vec<u8> {
+    let mut output = Cursor::new(Vec::new());
+    let mut zip = ZipWriter::new(&mut output);
+    add_file(
+        &mut zip,
+        "ppt/presentation.xml",
+        br#"<p:presentation xmlns:p="p" xmlns:a="a" xmlns:r="r"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/><p:defaultTextStyle><a:lvl1pPr marL="0" algn="l"><a:defRPr sz="2800"/></a:lvl1pPr></p:defaultTextStyle></p:presentation>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/_rels/presentation.xml.rels",
+        br#"<Relationships><Relationship Id="rId1" Target="slides/slide1.xml"/><Relationship Id="rIdMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rIdTableStyles" Target="tableStyles.xml"/></Relationships>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/tableStyles.xml",
+        br#"<a:tblStyleLst xmlns:a="a" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/slides/_rels/slide1.xml.rels",
+        br#"<Relationships><Relationship Id="rIdLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+        br#"<Relationships><Relationship Id="rIdMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+        br#"<Relationships><Relationship Id="rIdTheme" Target="../theme/theme1.xml"/><Relationship Id="rIdLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>"#,
+    );
+    let border = r#"<a:tcPr><a:lnL w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:lnL></a:tcPr>"#;
+    let row = |text: &str| {
+        format!(
+            r#"<a:tr h="500000"><a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr sz="1600"/><a:t>{text}</a:t></a:r></a:p></a:txBody>{border}</a:tc></a:tr>"#
+        )
+    };
+    add_file(
+        &mut zip,
+        "ppt/slides/slide1.xml",
+        format!(
+            r#"<p:sld xmlns:p="p" xmlns:a="a">
+          <p:cSld><p:spTree>
+            <p:nvGrpSpPr/><p:grpSpPr/>
+            <p:sp>
+              <p:nvSpPr><p:cNvPr id="2" name="Text box"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+              <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6000000" cy="800000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+              <p:txBody><a:bodyPr/><a:lstStyle/>
+                <a:p><a:r><a:rPr lang="en-US"/><a:t>Plain </a:t></a:r><a:r><a:rPr lang="en-US"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:highlight><a:srgbClr val="A9A9A9"/></a:highlight></a:rPr><a:t>2</a:t></a:r></a:p>
+              </p:txBody>
+            </p:sp>
+            <p:sp>
+              <p:nvSpPr><p:cNvPr id="5" name="List style"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+              <p:spPr><a:xfrm><a:off x="0" y="3000000"/><a:ext cx="6000000" cy="800000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+              <p:txBody><a:bodyPr/>
+                <a:lstStyle>
+                  <a:lvl1pPr marL="342900" indent="-342900"><a:buFont typeface="Wingdings"/><a:buChar char="&#167;"/><a:defRPr sz="2000"/></a:lvl1pPr>
+                  <a:lvl2pPr marL="742950" indent="-285750"><a:buFont typeface="Wingdings 2"/><a:buChar char="&#162;"/><a:defRPr sz="1400" b="1"/></a:lvl2pPr>
+                </a:lstStyle>
+                <a:p><a:r><a:t>First level</a:t></a:r></a:p>
+                <a:p><a:pPr lvl="1"/><a:r><a:rPr sz="1100"/><a:t>Second level</a:t></a:r></a:p>
+              </p:txBody>
+            </p:sp>
+            <p:sp>
+              <p:nvSpPr><p:cNvPr id="3" name="Body"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+              <p:spPr/>
+              <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Body</a:t></a:r></a:p></p:txBody>
+            </p:sp>
+            <p:graphicFrame>
+              <p:nvGraphicFramePr><p:cNvPr id="4" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+              <p:xfrm><a:off x="0" y="1000000"/><a:ext cx="3000000" cy="1000000"/></p:xfrm>
+              <a:graphic><a:graphicData><a:tbl>
+                <a:tblPr firstRow="1" firstCol="1" bandRow="1"/>
+                <a:tblGrid><a:gridCol w="3000000"/></a:tblGrid>
+                {header}{band}
+              </a:tbl></a:graphicData></a:graphic>
+            </p:graphicFrame>
+          </p:spTree></p:cSld>
+        </p:sld>"#,
+            header = row("Header"),
+            band = row("Band"),
+        )
+        .as_bytes(),
+    );
+    add_file(
+        &mut zip,
+        "ppt/slideLayouts/slideLayout1.xml",
+        br#"<p:sldLayout xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sldLayout>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/slideMasters/slideMaster1.xml",
+        br#"<p:sldMaster xmlns:p="p" xmlns:a="a">
+          <p:cSld><p:spTree>
+            <p:nvGrpSpPr/><p:grpSpPr/>
+            <p:sp>
+              <p:nvSpPr><p:cNvPr id="3" name="Text Placeholder 2"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+              <p:spPr><a:xfrm><a:off x="457200" y="1600200"/><a:ext cx="8229600" cy="3000000"/></a:xfrm></p:spPr>
+              <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Click to edit Master text styles</a:t></a:r></a:p></p:txBody>
+            </p:sp>
+          </p:spTree></p:cSld>
+          <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1"/>
+          <p:txStyles>
+            <p:bodyStyle><a:lvl1pPr><a:defRPr sz="3200"/></a:lvl1pPr></p:bodyStyle>
+            <p:otherStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="1200" i="1"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:defRPr></a:lvl1pPr></p:otherStyle>
+          </p:txStyles>
+        </p:sldMaster>"#,
+    );
+    add_file(
+        &mut zip,
+        "ppt/theme/theme1.xml",
+        br#"<a:theme xmlns:a="a" name="Office Theme"><a:themeElements>
+          <a:clrScheme name="Office">
+            <a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+            <a:dk2><a:srgbClr val="1F497D"/></a:dk2><a:lt2><a:srgbClr val="EEECE1"/></a:lt2>
+            <a:accent1><a:srgbClr val="4F81BD"/></a:accent1>
+          </a:clrScheme>
+          <a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme>
+        </a:themeElements></a:theme>"#,
+    );
+    zip.finish().unwrap();
+    output.into_inner()
+}
+
+#[test]
+fn text_outside_placeholders_inherits_presentation_defaults_not_the_master_other_style() {
+    let document =
+        duke_slides::parse_presentation(&presentation_defaults_pptx(), &ParseLimits::default())
+            .unwrap();
+    let SlideNode::Shape { paragraphs, .. } = &document.slides[0].nodes[0] else {
+        panic!("expected text box")
+    };
+    let plain = &paragraphs[0].runs[0];
+    assert_eq!(plain.font_size_pt, Some(28.0));
+    assert_eq!(plain.italic, None, "otherStyle italics do not apply");
+    assert_ne!(
+        plain.color.as_ref().map(|color| color.value.as_str()),
+        Some("#FF0000"),
+        "otherStyle colour does not apply"
+    );
+    assert_eq!(paragraphs[0].alignment.as_deref(), Some("left"));
+
+    let SlideNode::Shape { paragraphs, .. } = &document.slides[0].nodes[2] else {
+        panic!("expected body placeholder")
+    };
+    assert_eq!(
+        paragraphs[0].runs[0].font_size_pt,
+        Some(32.0),
+        "placeholders keep their master text style"
+    );
+}
+
+#[test]
+fn run_highlight_colour_is_parsed() {
+    let document =
+        duke_slides::parse_presentation(&presentation_defaults_pptx(), &ParseLimits::default())
+            .unwrap();
+    let SlideNode::Shape { paragraphs, .. } = &document.slides[0].nodes[0] else {
+        panic!("expected text box")
+    };
+    let [plain, badge] = paragraphs[0].runs.as_slice() else {
+        panic!("expected two runs")
+    };
+    assert!(plain.highlight.is_none());
+    assert_eq!(badge.highlight.as_ref().unwrap().value, "#A9A9A9");
+    assert_eq!(badge.color.as_ref().unwrap().value, "#FFFFFF");
+}
+
+#[test]
+fn table_without_a_style_id_takes_no_table_style() {
+    let document =
+        duke_slides::parse_presentation(&presentation_defaults_pptx(), &ParseLimits::default())
+            .unwrap();
+    let SlideNode::Table { rows, .. } = &document.slides[0].nodes[3] else {
+        panic!("expected table")
+    };
+    for row in rows {
+        let cell = &row[0];
+        assert!(
+            cell.fill.is_none(),
+            "the default table style is for new tables only: {:?}",
+            cell.fill
+        );
+        let run = &cell.paragraphs[0].runs[0];
+        assert_eq!(run.bold, None);
+        assert_ne!(
+            run.color.as_ref().map(|color| color.value.as_str()),
+            Some("#FFFFFF")
+        );
+        assert_eq!(run.font_size_pt, Some(16.0));
+    }
+}
+
+#[test]
+fn shape_list_style_supplies_bullets_and_run_defaults() {
+    let document =
+        duke_slides::parse_presentation(&presentation_defaults_pptx(), &ParseLimits::default())
+            .unwrap();
+    let SlideNode::Shape { paragraphs, .. } = &document.slides[0].nodes[1] else {
+        panic!("expected text box with a list style")
+    };
+    let first = &paragraphs[0];
+    let bullet = first.bullet.as_ref().expect("first-level bullet");
+    assert_eq!(bullet.value.as_deref(), Some("\u{a7}"));
+    assert_eq!(bullet.font_family.as_deref(), Some("Wingdings"));
+    assert_eq!(first.margin_left_emu, Some(342_900));
+    assert_eq!(first.indent_emu, Some(-342_900));
+    assert_eq!(first.runs[0].font_size_pt, Some(20.0));
+
+    let second = &paragraphs[1];
+    let bullet = second.bullet.as_ref().expect("second-level bullet");
+    assert_eq!(bullet.value.as_deref(), Some("\u{a2}"));
+    assert_eq!(bullet.font_family.as_deref(), Some("Wingdings 2"));
+    assert_eq!(second.margin_left_emu, Some(742_950));
+    assert_eq!(second.runs[0].bold, Some(true));
+    assert_eq!(
+        second.runs[0].font_size_pt,
+        Some(11.0),
+        "run properties override the list style"
+    );
+}

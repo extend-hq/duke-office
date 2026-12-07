@@ -2251,6 +2251,9 @@ impl RunStyle {
         if other.color.is_some() {
             self.color = other.color;
         }
+        if other.highlight.is_some() {
+            self.highlight = other.highlight;
+        }
         if other.baseline.is_some() {
             self.baseline = other.baseline;
         }
@@ -2347,6 +2350,9 @@ fn parse_run_style(
             .or_else(|| properties.child("gradFill"))
             .or_else(|| properties.child("pattFill"))
             .and_then(|fill| parse_color(fill, colors)),
+        highlight: properties
+            .child("highlight")
+            .and_then(|highlight| parse_color(highlight, colors)),
         baseline: baseline
             .and_then(|value| value.parse::<f64>().ok())
             .map(|value| value / 1_000.0),
@@ -2383,6 +2389,7 @@ fn text_run(text: String, style: RunStyle) -> TextRun {
         underline: style.underline,
         strike: style.strike,
         color: style.color,
+        highlight: style.highlight,
         baseline: style.baseline,
         language: style.language,
         alternative_language: style.alternative_language,
@@ -2666,10 +2673,14 @@ fn parse_text_paragraphs(
             };
             let master_properties = fallback_paragraph_properties(master_text_body, level);
             let layout_properties = fallback_paragraph_properties(layout_text_body, level);
+            // The body's own list style sits between the inherited styles and
+            // the properties of the paragraph itself.
+            let list_properties = fallback_paragraph_properties(Some(text_body), level);
             let paragraph_style = parse_paragraph_style(presentation_style_properties)
                 .overlay(parse_paragraph_style(master_style_properties))
                 .overlay(parse_paragraph_style(master_properties))
                 .overlay(parse_paragraph_style(layout_properties))
+                .overlay(parse_paragraph_style(list_properties))
                 .overlay(parse_paragraph_style(own_properties));
             // Presentation defaults apply only without a master paragraph style.
             // Explicit shape and table-cell styles override those defaults.
@@ -2691,6 +2702,11 @@ fn parse_text_paragraphs(
             ))
             .overlay(parse_run_style(
                 layout_properties.and_then(|properties| properties.child("defRPr")),
+                context.colors,
+                context.rels,
+            ))
+            .overlay(parse_run_style(
+                list_properties.and_then(|properties| properties.child("defRPr")),
                 context.colors,
                 context.rels,
             ))
@@ -2947,10 +2963,12 @@ fn master_text_style<'a>(master: Option<XmlNode<'a>>, source: XmlNode<'_>) -> Op
     let styles = master?.child("txStyles")?;
     // `p:ph@type` defaults to "obj" (ECMA-376 CT_Placeholder), so a typeless
     // placeholder such as python-pptx's `<p:ph idx="1"/>` content placeholder
-    // takes the body style. Only non-placeholder shapes use otherStyle.
-    match placeholder_key(source).map(|key| key.kind.unwrap_or("body")) {
-        Some(kind) if kind == "title" => styles.child("titleStyle"),
-        Some(kind) if kind == "body" => styles.child("bodyStyle"),
+    // takes the body style. PowerPoint does not apply `p:otherStyle` to text
+    // boxes and other shapes that are not placeholders: their text inherits
+    // from the presentation's `p:defaultTextStyle` instead.
+    match placeholder_key(source)?.kind.unwrap_or("body") {
+        "title" => styles.child("titleStyle"),
+        "body" => styles.child("bodyStyle"),
         _ => styles.child("otherStyle"),
     }
 }
@@ -4295,17 +4313,14 @@ fn builtin_table_style(style_id: &str) -> Option<XmlNode<'static>> {
         })
 }
 
+// `a:tblStyleLst@def` names the style PowerPoint gives a newly inserted table.
+// A table that carries no `a:tableStyleId` of its own is drawn without a style.
 fn selected_table_style<'a>(table: XmlNode<'_>, styles: Option<XmlNode<'a>>) -> Option<XmlNode<'a>> {
     let requested = table
         .child("tblPr")
         .and_then(|properties| properties.child("tableStyleId"))
         .map(XmlNode::text_content)
-        .filter(|value| !value.trim().is_empty())
-        .or_else(|| {
-            styles
-                .and_then(|styles| styles.attr("def"))
-                .map(str::to_owned)
-        })?;
+        .filter(|value| !value.trim().is_empty())?;
     let requested = requested.trim();
     styles
         .and_then(|styles| {

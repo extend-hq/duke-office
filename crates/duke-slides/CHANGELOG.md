@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3
+
+- Draw a PowerPoint table that names no table style without one. The default style of the table style list applies to newly inserted tables only, so such a table no longer takes its header, first-column and banded-row fills or its text colours.
+- Inherit the text of shapes that are not placeholders from the presentation's default text style. The master's `otherStyle` no longer overrides it, so a text box without a font size takes the presentation default.
+- Apply the list style of a shape's own text body to its paragraphs, so text that takes its bullet, margins or run defaults from the shape's `a:lstStyle` no longer loses them.
+- Report the highlight colour of a text run as `highlight`.
+
 ## 0.6.2
 
 - Draw no outline for a PowerPoint shape whose line names no fill and whose style references no theme line. A line width, dash or other property alone no longer produces a black outline.

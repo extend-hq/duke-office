@@ -48,6 +48,7 @@ pub(crate) fn run_style(run: &TextRun) -> TextRunProperties {
         underline: run.underline,
         strike: run.strike,
         color: run.color.clone(),
+        highlight: run.highlight.clone(),
         baseline: run.baseline,
         language: run.language.clone(),
         alternative_language: run.alternative_language.clone(),
