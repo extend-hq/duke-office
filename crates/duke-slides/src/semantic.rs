@@ -89,21 +89,7 @@ pub(crate) fn paragraph_details(
                 .iter()
                 .any(|run| !run.text.is_empty() || run.field.is_some() || run.math.is_some())
     });
-    let list_label = bullet.and_then(|bullet| match bullet.kind.as_str() {
-        "character" => bullet.value.clone(),
-        "number" => {
-            let level = paragraph.level.unwrap_or(0);
-            let value = counters
-                .get(&level)
-                .copied()
-                .unwrap_or(bullet.start_at.unwrap_or(1));
-            counters.retain(|key, _| *key <= level);
-            counters.insert(level, value.saturating_add(1));
-            number_label(value, bullet.value.as_deref().unwrap_or("arabicPeriod"))
-        }
-        _ => None,
-    });
-    let list_label_style = paragraph.bullet.as_ref().map(|bullet| {
+    let mut list_label_style = paragraph.bullet.as_ref().map(|bullet| {
         let mut style = paragraph.runs.first().map(run_style).unwrap_or_default();
         if let Some(font) = &bullet.font_family {
             style.font_family = Some(font.clone());
@@ -115,6 +101,32 @@ pub(crate) fn paragraph_details(
         });
         style.hyperlink = None;
         style
+    });
+    let list_label = bullet.and_then(|bullet| match bullet.kind.as_str() {
+        "character" => bullet.value.clone().map(|value| {
+            // A symbol font draws pictures at ordinary character codes, so the
+            // label carries the Unicode character for the picture instead.
+            let style = list_label_style.as_mut();
+            let Some((style, text)) = style.and_then(|style| {
+                let text = symbol_text(style.font_family.as_deref()?, &value)?;
+                Some((style, text))
+            }) else {
+                return value;
+            };
+            style.font_family = None;
+            text
+        }),
+        "number" => {
+            let level = paragraph.level.unwrap_or(0);
+            let value = counters
+                .get(&level)
+                .copied()
+                .unwrap_or(bullet.start_at.unwrap_or(1));
+            counters.retain(|key, _| *key <= level);
+            counters.insert(level, value.saturating_add(1));
+            number_label(value, bullet.value.as_deref().unwrap_or("arabicPeriod"))
+        }
+        _ => None,
     });
     ParagraphDetails {
         r#type: "text_details".into(),
@@ -140,6 +152,23 @@ pub(crate) fn paragraph_details(
         list_label_style,
         inlines,
     }
+}
+
+/// Text with each character a known symbol font draws as a picture replaced
+/// by the Unicode character for that picture, or `None` when nothing changes.
+fn symbol_text(font: &str, text: &str) -> Option<String> {
+    let font = font.trim();
+    let mut changed = false;
+    let text = text
+        .chars()
+        .map(|character| {
+            let mapped =
+                crate::symbols::symbol_character(font, character.into()).unwrap_or(character);
+            changed |= mapped != character;
+            mapped
+        })
+        .collect();
+    changed.then_some(text)
 }
 
 fn number_label(value: usize, scheme: &str) -> Option<String> {
@@ -196,4 +225,30 @@ fn number_label(value: usize, scheme: &str) -> Option<String> {
         "Period" => format!("{text}."),
         _ => text,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::symbol_text;
+
+    #[test]
+    fn symbol_text_maps_only_known_symbol_fonts() {
+        assert_eq!(
+            symbol_text("Wingdings", "\u{a7}").as_deref(),
+            Some("\u{25aa}")
+        );
+        assert_eq!(
+            symbol_text(" Wingdings 2 ", "\u{a2}").as_deref(),
+            Some("\u{25a0}")
+        );
+        assert_eq!(
+            symbol_text("Symbol", "\u{f0b7}").as_deref(),
+            Some("\u{2022}")
+        );
+        assert_eq!(symbol_text("symbol", "\u{b7}").as_deref(), Some("\u{2022}"));
+        assert_eq!(symbol_text("Arial", "\u{a7}"), None);
+        assert_eq!(symbol_text("Wingdings", "\u{2022}"), None);
+        assert_eq!(symbol_text("Symbol", "-").as_deref(), Some("\u{2212}"));
+        assert_eq!(symbol_text("Symbol", "!"), None);
+    }
 }

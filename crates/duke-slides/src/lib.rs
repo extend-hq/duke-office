@@ -11,6 +11,7 @@ mod pptx;
 mod reading_order;
 mod semantic;
 mod structured;
+mod symbols;
 
 pub use animation_model::*;
 pub use bundle::*;

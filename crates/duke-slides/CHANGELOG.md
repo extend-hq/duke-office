@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4
+
+- Return the Unicode character a Symbol, Wingdings, Wingdings 2, Wingdings 3, Webdings or Monotype Sorts bullet draws as its `listLabel`, instead of the character code the font maps to that picture. The label style of such a bullet names no font family. The paragraph's `bullet` keeps the original character and font.
+
 ## 0.6.3
 
 - Draw a PowerPoint table that names no table style without one. The default style of the table style list applies to newly inserted tables only, so such a table no longer takes its header, first-column and banded-row fills or its text colours.

@@ -1814,3 +1814,32 @@ fn shape_list_style_supplies_bullets_and_run_defaults() {
         "run properties override the list style"
     );
 }
+
+#[test]
+fn symbol_font_bullets_are_labelled_with_the_unicode_character_they_draw() {
+    fn paragraph<'a>(value: &'a serde_json::Value, text: &str) -> Option<&'a serde_json::Value> {
+        if value["content"] == text && value["details"]["kind"] == "paragraph" {
+            return Some(value);
+        }
+        match value {
+            serde_json::Value::Array(items) => items.iter().find_map(|item| paragraph(item, text)),
+            serde_json::Value::Object(map) => map.values().find_map(|item| paragraph(item, text)),
+            _ => None,
+        }
+    }
+    let content = duke_slides::parse_presentation_content(
+        &presentation_defaults_pptx(),
+        Default::default(),
+        false,
+    )
+    .unwrap();
+    let bundle = serde_json::to_value(&content.bundle).unwrap();
+    for (text, label) in [("First level", "\u{25aa}"), ("Second level", "\u{25a0}")] {
+        let details = &paragraph(&bundle, text).expect(text)["details"];
+        assert_eq!(details["listLabel"], label, "{text}");
+        assert!(details["listLabelStyle"]["fontFamily"].is_null(), "{text}");
+        assert!(details["style"]["bullet"]["fontFamily"]
+            .as_str()
+            .is_some_and(|font| font.starts_with("Wingdings")));
+    }
+}
