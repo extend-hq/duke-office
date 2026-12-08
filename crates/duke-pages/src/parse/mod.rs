@@ -26,7 +26,7 @@ mod shapes;
 mod smartart;
 mod style;
 mod styles;
-mod symbols;
+pub(crate) mod symbols;
 mod table;
 pub(crate) mod text_effects;
 mod util;

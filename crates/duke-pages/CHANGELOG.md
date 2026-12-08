@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.7
+
+- Label a bullet in Symbol, Wingdings, Wingdings 2, Wingdings 3, Webdings or Monotype Sorts with the Unicode character its font draws, from the same mapping used for Word symbols. Word's default third-level Wingdings bullet now reads `▪` instead of `□`, and other symbol-font bullets no longer return their raw or private-use character codes. Such a label's style no longer names the symbol font.
+
 ## 0.6.6
 
 - OpenDocument text documents can exceed 256 MiB on disk. Archive expansion and document structure limits still apply.

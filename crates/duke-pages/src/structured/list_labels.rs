@@ -94,8 +94,70 @@ impl<'a> ListDefinitions<'a> {
             if let Some(color) = &level.bullet_color {
                 style.get_or_insert_with(Default::default).color = Some(color.clone());
             }
+            if let (Some(font), Some(style)) = (translated_symbol_font(level), style.as_mut()) {
+                // The label already holds the Unicode characters for the
+                // font's pictures, so it no longer names that font.
+                for family in [
+                    &mut style.font_family,
+                    &mut style.source_font_family,
+                    &mut style.font_family_ascii,
+                    &mut style.font_family_h_ansi,
+                    &mut style.font_family_east_asia,
+                    &mut style.font_family_cs,
+                    &mut style.resolved_font_family_ascii,
+                    &mut style.resolved_font_family_h_ansi,
+                    &mut style.resolved_font_family_east_asia,
+                    &mut style.resolved_font_family_cs,
+                ] {
+                    if family
+                        .as_deref()
+                        .is_some_and(|name| name.trim().eq_ignore_ascii_case(font))
+                    {
+                        *family = None;
+                    }
+                }
+            }
         }
         style
+    }
+}
+
+/// The symbol font a bullet level's text is drawn in, when that font draws
+/// pictures at ordinary character codes and the text uses at least one.
+fn translated_symbol_font(level: &NumberingLevelDefinition) -> Option<&str> {
+    if level.format.as_deref() != Some("bullet") {
+        return None;
+    }
+    let font = level.bullet_font_family.as_deref()?.trim();
+    level
+        .text
+        .as_deref()?
+        .chars()
+        .any(|ch| symbol_picture(font, ch).is_some_and(|picture| picture != ch))
+        .then_some(font)
+}
+
+fn symbol_picture(font: &str, ch: char) -> Option<char> {
+    crate::parse::symbols::symbol_character(font, ch.into())
+}
+
+/// The character a bullet level shows for `ch`: the Unicode character for the
+/// picture its symbol font draws, or a conventional reading of the private-use
+/// codes Word writes for common bullets when the level names no such font.
+fn bullet_character(level: &NumberingLevelDefinition, ch: char) -> char {
+    if let Some(picture) = level
+        .bullet_font_family
+        .as_deref()
+        .and_then(|font| symbol_picture(font.trim(), ch))
+    {
+        return picture;
+    }
+    match ch {
+        '\u{f0b7}' => '•',
+        '\u{f0a7}' => '□',
+        '\u{f0a8}' => '▪',
+        '\u{f0d8}' => '➢',
+        _ => ch,
     }
 }
 
@@ -256,12 +318,10 @@ impl StoryLists {
                     )?;
                 }
             } else {
-                label.push(match (level.format.as_deref(), ch) {
-                    (Some("bullet"), '\u{f0b7}') => '•',
-                    (Some("bullet"), '\u{f0a7}') => '□',
-                    (Some("bullet"), '\u{f0a8}') => '▪',
-                    (Some("bullet"), '\u{f0d8}') => '➢',
-                    _ => ch,
+                label.push(if level.format.as_deref() == Some("bullet") {
+                    bullet_character(level, ch)
+                } else {
+                    ch
                 });
             }
             if label.len() > MAX_LABEL_BYTES {
@@ -339,4 +399,56 @@ fn write_counter(
         _ => return None,
     }
     Some(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{bullet_character, translated_symbol_font};
+    use crate::model::NumberingLevelDefinition;
+
+    fn level(format: &str, text: &str, font: Option<&str>) -> NumberingLevelDefinition {
+        serde_json::from_value(serde_json::json!({
+            "ilvl": 0,
+            "format": format,
+            "text": text,
+            "bulletFontFamily": font,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn symbol_font_bullets_show_the_pictures_their_fonts_draw() {
+        for (font, text, shown) in [
+            ("Symbol", '\u{f0b7}', '\u{2022}'),
+            ("Symbol", '\u{b7}', '\u{2022}'),
+            ("Wingdings", '\u{f0a7}', '\u{25aa}'),
+            ("Wingdings", '\u{a7}', '\u{25aa}'),
+            ("Wingdings", '\u{f071}', '\u{2751}'),
+            ("Wingdings 2", '\u{a2}', '\u{25a0}'),
+        ] {
+            let level = level("bullet", &text.to_string(), Some(font));
+            assert_eq!(bullet_character(&level, text), shown, "{font} {text:?}");
+            assert_eq!(translated_symbol_font(&level), Some(font));
+        }
+    }
+
+    #[test]
+    fn other_bullets_keep_their_characters() {
+        for (text, font) in [
+            ('o', Some("Courier New")),
+            ('\u{25aa}', Some("Noto Sans Symbols")),
+            ('-', None),
+        ] {
+            let level = level("bullet", &text.to_string(), font);
+            assert_eq!(bullet_character(&level, text), text);
+            assert_eq!(translated_symbol_font(&level), None);
+        }
+        let unnamed = level("bullet", "\u{f0b7}", None);
+        assert_eq!(bullet_character(&unnamed, '\u{f0b7}'), '\u{2022}');
+        assert_eq!(translated_symbol_font(&unnamed), None);
+        assert_eq!(
+            translated_symbol_font(&level("decimal", "%1.", Some("Symbol"))),
+            None
+        );
+    }
 }
