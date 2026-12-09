@@ -24,6 +24,14 @@ function matches(face, family, variant) {
     && Number(variant.weight) >= range[0] && Number(variant.weight) <= (range[1] ?? range[0]);
 }
 
+// Edge on macOS crashes when a worker constructs a FontFace from a data: URL.
+function fontBytes(dataUrl) {
+  const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
 export async function loadOfficeFonts(target = globalThis.document, requestedFamilies = ["Calibri"]) {
   const FontFaceClass = target?.defaultView?.FontFace ?? globalThis.FontFace;
   if (!target?.fonts || !FontFaceClass) return;
@@ -58,7 +66,7 @@ export async function loadOfficeFonts(target = globalThis.document, requestedFam
           }
           if (!face) {
             const { faces: assets } = await definition.load();
-            face = new FontFaceClass(family, `url("${assets[index].source}")`, variant);
+            face = new FontFaceClass(family, fontBytes(assets[index].source), variant);
             fonts.add(face);
             added.push(face);
             await face.load();
